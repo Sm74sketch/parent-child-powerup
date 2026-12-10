@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Power-Up Settings</title>
+    <link rel="stylesheet" href="https://p.trellocdn.com/power-up.min.css" />
+    <style>
+      body { padding: 14px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      label { display: block; font-weight: 600; font-size: 12px; margin-bottom: 4px; }
+      input { width: 100%; box-sizing: border-box; margin-bottom: 10px; }
+      .hint { font-size: 12px; color: #5e6c84; margin-bottom: 12px; line-height: 1.4; }
+      .status { font-size: 12px; margin-top: 8px; font-weight: 500; }
+      .ok { color: #1f845a; }
+      .err { color: #c9372c; }
+    </style>
+  </head>
+  <body>
+    <form id="settings-form">
+      <label for="api-key">Trello Power-Up API Key</label>
+      <input type="text" id="api-key" placeholder="Paste your 32-character API key" required />
+      <div class="hint">
+        Get your API Key from the <strong>API Key</strong> tab in your Trello Power-Up Admin Portal. Ensure your GitHub Pages domain is added to <strong>Allowed Origins</strong>.
+      </div>
+      <button type="submit" class="mod-primary" style="width:100%;">Save API Key</button>
+      <button type="button" id="clear-token" style="width:100%; margin-top:8px;">Disconnect / Clear Token</button>
+      <div id="status" class="status"></div>
+    </form>
+    <script src="https://p.trellocdn.com/power-up.min.js"></script>
+    <script>
+      var t = TrelloPowerUp.iframe();
+      var statusEl = document.getElementById('status');
+
+      window.addEventListener('DOMContentLoaded', function () {
+        t.get('board', 'shared', 'trelloApiKey').then(function (key) {
+          if (key) document.getElementById('api-key').value = key;
+          t.sizeTo('#settings-form').done();
+        });
+      });
+
+      document.getElementById('settings-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var key = document.getElementById('api-key').value.trim();
+        t.set('board', 'shared', 'trelloApiKey', key).then(function () {
+          statusEl.textContent = 'API Key saved! You can now authorize the Power-Up.';
+          statusEl.className = 'status ok';
+          t.sizeTo('#settings-form').done();
+        });
+      });
+
+      document.getElementById('clear-token').addEventListener('click', function () {
+        t.remove('member', 'private', 'trelloToken').then(function () {
+          statusEl.textContent = 'Personal authorization token cleared.';
+          statusEl.className = 'status ok';
+          t.sizeTo('#settings-form').done();
+        });
+      });
+    </script>
+  </body>
+</html>

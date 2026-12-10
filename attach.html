@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Upload Attachment</title>
+    <link rel="stylesheet" href="https://p.trellocdn.com/power-up.min.css" />
+    <style>
+      body { padding: 12px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      label { display: block; font-size: 12px; font-weight: 600; margin-top: 8px; }
+      input, button { width: 100%; margin-top: 6px; box-sizing: border-box; }
+      button { margin-top: 12px; }
+      .msg { font-size: 12px; margin-top: 8px; }
+      .err { color: #c9372c; }
+      .ok { color: #1f845a; }
+    </style>
+  </head>
+  <body>
+    <form id="attach-form">
+      <label for="file-input">Choose File to Attach</label>
+      <input type="file" id="file-input" required />
+
+      <label for="file-name">Attachment Name (Optional)</label>
+      <input type="text" id="file-name" placeholder="e.g. Final Deliverable.pdf" />
+
+      <button type="submit" id="upload-btn" class="mod-primary">Upload to Card</button>
+      <div id="status" class="msg"></div>
+    </form>
+
+    <script src="https://p.trellocdn.com/power-up.min.js"></script>
+    <script>
+      var t = TrelloPowerUp.iframe();
+
+      window.addEventListener('DOMContentLoaded', function () {
+        t.sizeTo('#attach-form').done();
+      });
+
+      document.getElementById('attach-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var fileInput = document.getElementById('file-input');
+        var customName = document.getElementById('file-name').value.trim();
+        var statusEl = document.getElementById('status');
+        var btn = document.getElementById('upload-btn');
+
+        if (!fileInput.files || !fileInput.files[0]) return;
+        var file = fileInput.files[0];
+
+        Promise.all([
+          t.get('board', 'shared', 'trelloApiKey'),
+          t.get('member', 'private', 'trelloToken'),
+          t.card('id')
+        ]).then(function (res) {
+          var key = res[0];
+          var token = res[1];
+          var cardId = res[2].id;
+
+          if (!key || !token) {
+            statusEl.textContent = 'Please authorize Trello first.';
+            statusEl.className = 'msg err';
+            t.sizeTo('#attach-form').done();
+            return;
+          }
+
+          btn.disabled = true;
+          statusEl.textContent = 'Uploading...';
+          statusEl.className = 'msg';
+
+          var formData = new FormData();
+          formData.append('key', key);
+          formData.append('token', token);
+          formData.append('file', file);
+          if (customName) {
+            formData.append('name', customName);
+          }
+
+          return fetch('https://api.trello.com/1/cards/' + cardId + '/attachments', {
+            method: 'POST',
+            body: formData
+          }).then(function (resp) {
+            if (!resp.ok) throw new Error('Upload failed (' + resp.status + ')');
+            return resp.json();
+          }).then(function () {
+            t.closePopup();
+          });
+        }).catch(function (err) {
+          btn.disabled = false;
+          statusEl.textContent = err.message;
+          statusEl.className = 'msg err';
+          t.sizeTo('#attach-form').done();
+        });
+      });
+    </script>
+  </body>
+</html>

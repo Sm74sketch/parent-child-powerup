@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Authorize Trello</title>
+    <link rel="stylesheet" href="https://p.trellocdn.com/power-up.min.css" />
+    <style>
+      body { padding: 14px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      p { font-size: 13px; line-height: 1.4; color: #172b4d; }
+      .err { color: #c9372c; font-size: 12px; margin-top: 8px; }
+    </style>
+  </head>
+  <body>
+    <div id="auth-container">
+      <p>Connect your Trello account so this Power-Up can create child cards, move them across boards/lists, upload attachments, and return completed cards to their parent.</p>
+      <button id="auth-btn" class="mod-primary" style="width:100%;">Authorize Trello Account</button>
+      <div id="error-msg" class="err"></div>
+    </div>
+    <script src="https://p.trellocdn.com/power-up.min.js"></script>
+    <script>
+      var t = TrelloPowerUp.iframe();
+
+      window.addEventListener('DOMContentLoaded', function () {
+        t.sizeTo('#auth-container').done();
+      });
+
+      document.getElementById('auth-btn').addEventListener('click', function () {
+        var errEl = document.getElementById('error-msg');
+        errEl.textContent = '';
+
+        t.get('board', 'shared', 'trelloApiKey').then(function (apiKey) {
+          if (!apiKey) {
+            errEl.textContent = 'Missing API Key! Open Power-Up Settings first and save your Trello API Key.';
+            t.sizeTo('#auth-container').done();
+            return;
+          }
+
+          var returnUrl = encodeURIComponent(window.location.href);
+          var authUrl = 'https://trello.com/1/authorize?expiration=never&name=ParentChildPowerUp&scope=read,write&response_type=token&key=' + encodeURIComponent(apiKey) + '&return_url=' + returnUrl;
+
+          t.authorize(authUrl, {
+            height: 680,
+            width: 580,
+            validToken: /^[a-zA-Z0-9]{64,}$/
+          }).then(function (token) {
+            return t.set('member', 'private', 'trelloToken', token);
+          }).then(function () {
+            t.closePopup();
+          }).catch(function (err) {
+            errEl.textContent = 'Authorization failed or cancelled: ' + (err.message || err);
+            t.sizeTo('#auth-container').done();
+          });
+        });
+      });
+    </script>
+  </body>
+</html>

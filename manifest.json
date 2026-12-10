@@ -1,0 +1,22 @@
+{
+  "name": "Parent & Child Cards",
+  "details": "Create parent-child card hierarchies, promote child cards to any board/list, attach files, and archive/return completed child cards into their parent.",
+  "icon": {
+    "url": "./icon-hierarchy-white.svg"
+  },
+  "author": "Power-Up Developer",
+  "capabilities": [
+    "authorization-status",
+    "show-authorization",
+    "show-settings",
+    "board-buttons",
+    "card-buttons",
+    "card-back-section",
+    "card-badges"
+  ],
+  "connectors": {
+    "iframe": {
+      "url": "./index.html"
+    }
+  }
+}

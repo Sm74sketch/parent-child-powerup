@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Parent & Child Section</title>
+    <link rel="stylesheet" href="https://p.trellocdn.com/power-up.min.css" />
+    <style>
+      body {
+        padding: 4px 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        color: #172b4d;
+        overflow-x: hidden;
+      }
+      .banner {
+        background: #f4f5f7;
+        border-left: 4px solid #0c66e4;
+        padding: 8px 12px;
+        border-radius: 4px;
+        margin-bottom: 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .banner.completed {
+        border-left-color: #1f845a;
+        background: #dcfff1;
+      }
+      .banner-text {
+        font-size: 13px;
+      }
+      .banner-text a {
+        color: #0c66e4;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .banner-text a:hover {
+        text-decoration: underline;
+      }
+      .btn-row {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .child-list {
+        list-style: none;
+        padding: 0;
+        margin: 0 0 10px 0;
+      }
+      .child-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 7px 10px;
+        border: 1px solid #dfe1e6;
+        border-radius: 4px;
+        margin-bottom: 6px;
+        background: #ffffff;
+        gap: 8px;
+      }
+      .child-item.done {
+        background: #f7f8f9;
+        border-color: #dcdfe4;
+      }
+      .child-info {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        flex: 1;
+      }
+      .child-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: #172b4d;
+        text-decoration: none;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .child-title:hover {
+        color: #0c66e4;
+        text-decoration: underline;
+      }
+      .child-item.done .child-title {
+        text-decoration: line-through;
+        color: #626f86;
+      }
+      .child-meta {
+        font-size: 11px;
+        color: #5e6c84;
+      }
+      .pill {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: 3px;
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        margin-right: 4px;
+      }
+      .pill-active {
+        background: #e9f2ff;
+        color: #0c66e4;
+      }
+      .pill-done {
+        background: #dcfff1;
+        color: #1f845a;
+      }
+      .add-form {
+        display: flex;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .add-form input {
+        flex: 1;
+        margin: 0;
+      }
+      .add-form button {
+        margin: 0;
+        white-space: nowrap;
+      }
+      .msg {
+        font-size: 12px;
+        color: #c9372c;
+        margin-top: 6px;
+      }
+      .warn-box {
+        background: #fff7d6;
+        border: 1px solid #f5cd47;
+        padding: 8px 10px;
+        border-radius: 4px;
+        font-size: 12px;
+        margin-bottom: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="auth-warning" class="warn-box" style="display:none;">
+        <strong>Setup Required:</strong> Click the <em>Setup / Authorize Hierarchy</em> button on the right to enter your API Key and authorize Trello.
+      </div>
+
+      <!-- Shown if THIS card is a child card -->
+      <div id="child-banner" class="banner" style="display:none;">
+        <div class="banner-text" id="parent-link-text"></div>
+        <div class="btn-row" id="child-actions"></div>
+      </div>
+
+      <!-- Shown on ALL cards so any card can act as a parent -->
+      <div id="parent-section">
+        <ul id="children-list" class="child-list"></ul>
+        <form id="create-child-form" class="add-form">
+          <input type="text" id="new-child-name" placeholder="New child card title..." required />
+          <button type="submit" class="mod-primary">+ Add Child</button>
+        </form>
+      </div>
+
+      <div id="status-msg" class="msg"></div>
+    </div>
+
+    <script src="https://p.trellocdn.com/power-up.min.js"></script>
+    <script src="./section.js"></script>
+  </body>
+</html>

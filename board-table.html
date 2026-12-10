@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Jobs & Hierarchy Table</title>
+    <link rel="stylesheet" href="https://p.trellocdn.com/power-up.min.css" />
+    <style>
+      body { padding: 16px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #172b4d; }
+      h2 { margin: 0 0 4px 0; font-size: 18px; }
+      p.sub { margin: 0 0 14px 0; font-size: 13px; color: #5e6c84; }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #dfe1e6; }
+      th { background: #f4f5f7; font-weight: 600; color: #44546f; }
+      tr:hover td { background: #fafbfc; }
+      a { color: #0c66e4; text-decoration: none; font-weight: 500; }
+      a:hover { text-decoration: underline; }
+      .pill { display: inline-block; padding: 2px 7px; border-radius: 3px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+      .pill-parent { background: #f3f0ff; color: #5e4db2; }
+      .pill-active { background: #e9f2ff; color: #0c66e4; }
+      .pill-done { background: #dcfff1; color: #1f845a; }
+      .empty { padding: 20px; text-align: center; color: #5e6c84; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <h2>Jobs Table — Parent &amp; Child Hierarchy</h2>
+    <p class="sub">Live overview of all parent and child cards on this board.</p>
+    <div id="table-wrap"><div class="empty">Loading cards...</div></div>
+
+    <script src="https://p.trellocdn.com/power-up.min.js"></script>
+    <script>
+      var t = TrelloPowerUp.iframe();
+
+      function esc(s) {
+        if (!s) return '';
+        return s.replace(/[&<>"']/g, function (m) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+        });
+      }
+
+      t.render(function () {
+        Promise.all([
+          t.cards('id', 'name', 'url', 'idList'),
+          t.lists('id', 'name')
+        ]).then(function (res) {
+          var cards = res[0] || [];
+          var lists = res[1] || [];
+          var listMap = {};
+          lists.forEach(function (l) { listMap[l.id] = l.name; });
+
+          return Promise.all(cards.map(function (c) {
+            return Promise.all([
+              t.get(c.id, 'shared', 'parentInfo'),
+              t.get(c.id, 'shared', 'children')
+            ]).then(function (meta) {
+              return { card: c, parentInfo: meta[0], children: meta[1] || [] };
+            });
+          })).then(function (rows) {
+            var wrap = document.getElementById('table-wrap');
+            var filtered = rows.filter(function (r) {
+              return (r.parentInfo && r.parentInfo.id) || r.children.length > 0;
+            });
+
+            if (filtered.length === 0) {
+              wrap.innerHTML = '<div class="empty">No parent or child cards created on this board yet. Open any card and click <strong>+ Add Child</strong> to start.</div>';
+              return;
+            }
+
+            var html = '<table><thead><tr><th>Card</th><th>Role</th><th>Parent / Children</th><th>Location</th><th>Status</th></tr></thead><tbody>';
+            filtered.forEach(function (r) {
+              var listName = listMap[r.card.idList] || 'Board';
+              if (r.parentInfo && r.parentInfo.id) {
+                var done = r.parentInfo.status === 'completed';
+                html += '<tr>' +
+                  '<td><a href="' + r.card.url + '" target="_blank">' + esc(r.card.name) + '</a></td>' +
+                  '<td><span class="pill ' + (done ? 'pill-done' : 'pill-active') + '">Child</span></td>' +
+                  '<td>Parent: <a href="' + r.parentInfo.url + '" target="_blank">' + esc(r.parentInfo.name) + '</a></td>' +
+                  '<td>' + esc(listName) + '</td>' +
+                  '<td>' + (done ? 'Completed &amp; Returned' : 'Active') + '</td>' +
+                  '</tr>';
+              }
+              if (r.children.length > 0) {
+                var doneCount = r.children.filter(function (c) { return c.status === 'completed'; }).length;
+                html += '<tr>' +
+                  '<td><a href="' + r.card.url + '" target="_blank">' + esc(r.card.name) + '</a></td>' +
+                  '<td><span class="pill pill-parent">Parent</span></td>' +
+                  '<td>' + doneCount + ' of ' + r.children.length + ' child cards returned</td>' +
+                  '<td>' + esc(listName) + '</td>' +
+                  '<td>' + (doneCount === r.children.length ? 'All Complete' : 'In Progress') + '</td>' +
+                  '</tr>';
+              }
+            });
+            html += '</tbody></table>';
+            wrap.innerHTML = html;
+          });
+        });
+      });
+    </script>
+  </body>
+</html>
