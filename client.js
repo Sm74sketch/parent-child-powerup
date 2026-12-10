@@ -1,7 +1,8 @@
-var ICON_WHITE = './icon-hierarchy-white.svg';
-var ICON_DARK = './icon-hierarchy-dark.svg';
-var TABLE_WHITE = './icon-table-white.svg';
-var TABLE_DARK = './icon-table-dark.svg';
+var BASE_URL = 'https://sm74sketch.github.io/parent-child-powerup';
+var ICON_WHITE = BASE_URL + '/icon-hierarchy-white.svg';
+var ICON_DARK = BASE_URL + '/icon-hierarchy-dark.svg';
+var TABLE_WHITE = BASE_URL + '/icon-table-white.svg';
+var TABLE_DARK = BASE_URL + '/icon-table-dark.svg';
 
 TrelloPowerUp.initialize({
   'authorization-status': function (t, options) {
@@ -17,7 +18,7 @@ TrelloPowerUp.initialize({
     return t.popup({
       title: 'Authorize Parent & Child Power-Up',
       url: './auth.html',
-      height: 180
+      height: 195
     });
   },
 
@@ -87,7 +88,7 @@ TrelloPowerUp.initialize({
                 {
                   text: '2. Authorize Trello Account',
                   callback: function (t) {
-                    return t.popup({ title: 'Authorize Trello', url: './auth.html', height: 180 });
+                    return t.popup({ title: 'Authorize Trello', url: './auth.html', height: 195 });
                   }
                 }
               ]
