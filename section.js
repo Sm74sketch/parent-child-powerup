@@ -53,7 +53,7 @@ function escapeHtml(str) {
 function render() {
   Promise.all([
     getCreds(),
-    t.card('id', 'name', 'url', 'idList', 'idBoard'),
+    t.card('id', 'name', 'url', 'idList'),
     t.get('card', 'shared', 'parentInfo'),
     t.get('card', 'shared', 'children')
   ]).then(function (results) {
@@ -190,14 +190,14 @@ function handleCreateChild(e) {
 
   Promise.all([
     getCreds(),
-    t.card('id', 'name', 'url', 'idList', 'idBoard'),
-    t.board('name').catch(function () { return { name: 'Board' }; }),
+    t.card('id', 'name', 'url', 'idList'),
+    t.board('id', 'name').catch(function () { return { id: '', name: 'Board' }; }),
     t.list('name').catch(function () { return { name: 'Current List' }; }),
     t.get('card', 'shared', 'children').catch(function () { return []; })
   ]).then(function (res) {
     var creds = res[0];
     var parentCard = res[1];
-    var board = res[2] || { name: 'Board' };
+    var board = res[2] || { id: '', name: 'Board' };
     var list = res[3] || { name: 'Current List' };
     var existingChildren = Array.isArray(res[4]) ? res[4] : [];
 
@@ -230,7 +230,7 @@ function handleCreateChild(e) {
         name: parentCard.name,
         url: parentCard.url,
         idList: parentCard.idList,
-        idBoard: parentCard.idBoard,
+        idBoard: board.id || newCard.idBoard,
         status: 'active'
       }).catch(function () {});
 
