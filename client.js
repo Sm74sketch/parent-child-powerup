@@ -2,6 +2,23 @@ var BASE_URL = 'https://sm74sketch.github.io/parent-child-powerup';
 var ICON_WHITE = BASE_URL + '/icon-hierarchy-white.svg';
 var ICON_DARK = BASE_URL + '/icon-hierarchy-dark.svg';
 
+function detectParentFromCard(card, storedParentInfo) {
+  if (storedParentInfo && storedParentInfo.id) {
+    return storedParentInfo;
+  }
+  var desc = (card && card.desc) || '';
+  var match = desc.match(/Child card of:\s*\*\*(.+?)\*\*\s*\((https:\/\/trello\.com\/c\/([a-zA-Z0-9]+)[^)]*)\)/);
+  if (match) {
+    return {
+      id: match[3],
+      name: match[1],
+      url: match[2],
+      status: 'active'
+    };
+  }
+  return null;
+}
+
 TrelloPowerUp.initialize({
   'authorization-status': function (t, options) {
     return Promise.all([
@@ -63,10 +80,11 @@ TrelloPowerUp.initialize({
     return Promise.all([
       t.get('board', 'shared', 'trelloApiKey'),
       t.get('member', 'private', 'trelloToken'),
-      t.get('card', 'shared', 'parentInfo')
+      t.get('card', 'shared', 'parentInfo'),
+      t.card('id', 'name', 'url', 'desc')
     ]).then(function (res) {
       var authorized = Boolean(res[0] && res[1]);
-      var parentInfo = res[2];
+      var parentInfo = detectParentFromCard(res[3], res[2]);
       var buttons = [];
 
       if (!authorized) {
@@ -119,6 +137,35 @@ TrelloPowerUp.initialize({
             });
           }
         });
+
+        buttons.push({
+          icon: ICON_DARK,
+          text: 'Complete & Return to Parent',
+          callback: function (t) {
+            var key = res[0];
+            var token = res[1];
+            var childCard = res[3];
+            var commentUrl = 'https://api.trello.com/1/cards/' + parentInfo.id + '/actions/comments?key=' + encodeURIComponent(key) + '&token=' + encodeURIComponent(token);
+            var archiveUrl = 'https://api.trello.com/1/cards/' + childCard.id + '?key=' + encodeURIComponent(key) + '&token=' + encodeURIComponent(token);
+
+            return fetch(commentUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                text: '✅ Child card completed and returned to parent: [' + childCard.name + '](' + childCard.url + ')'
+              })
+            }).then(function () {
+              parentInfo.status = 'completed';
+              return t.set('card', 'shared', 'parentInfo', parentInfo);
+            }).then(function () {
+              return fetch(archiveUrl, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ closed: true })
+              });
+            });
+          }
+        });
       }
 
       return buttons;
@@ -128,9 +175,10 @@ TrelloPowerUp.initialize({
   'card-badges': function (t, options) {
     return Promise.all([
       t.get('card', 'shared', 'parentInfo'),
-      t.get('card', 'shared', 'children')
+      t.get('card', 'shared', 'children'),
+      t.card('desc')
     ]).then(function (res) {
-      var parentInfo = res[0];
+      var parentInfo = detectParentFromCard(res[2], res[0]);
       var children = res[1] || [];
       var badges = [];
 

@@ -50,125 +50,168 @@ function escapeHtml(str) {
   });
 }
 
+// Recover parentInfo from card description or attachments if cross-card t.set was blocked on creation
+function resolveParentInfo(card, storedParentInfo, creds) {
+  if (storedParentInfo && storedParentInfo.id) {
+    return Promise.resolve(storedParentInfo);
+  }
+
+  var desc = card.desc || '';
+  var match = desc.match(/Child card of:\s*\*\*(.+?)\*\*\s*\((https:\/\/trello\.com\/c\/([a-zA-Z0-9]+)[^)]*)\)/);
+  if (match) {
+    var recovered = {
+      id: match[3],
+      name: match[1],
+      url: match[2],
+      status: 'active'
+    };
+    if (creds && creds.key && creds.token) {
+      return trelloApi('GET', '/cards/' + match[3] + '?fields=id,name,url,idList,idBoard', creds)
+        .then(function (fullParent) {
+          recovered.id = fullParent.id;
+          recovered.name = fullParent.name;
+          recovered.url = fullParent.url;
+          recovered.idList = fullParent.idList;
+          recovered.idBoard = fullParent.idBoard;
+          return t.set('card', 'shared', 'parentInfo', recovered).then(function () {
+            return recovered;
+          });
+        })
+        .catch(function () {
+          return t.set('card', 'shared', 'parentInfo', recovered).then(function () {
+            return recovered;
+          });
+        });
+    }
+    return t.set('card', 'shared', 'parentInfo', recovered).then(function () {
+      return recovered;
+    });
+  }
+
+  return Promise.resolve(null);
+}
+
 function render() {
   Promise.all([
     getCreds(),
-    t.card('id', 'name', 'url', 'idList'),
+    t.card('id', 'name', 'url', 'idList', 'desc'),
     t.get('card', 'shared', 'parentInfo'),
     t.get('card', 'shared', 'children')
   ]).then(function (results) {
     var creds = results[0];
     var card = results[1];
-    var parentInfo = results[2];
+    var storedParentInfo = results[2];
     var children = results[3] || [];
 
-    var warnEl = document.getElementById('auth-warning');
-    if (warnEl) {
-      warnEl.style.display = (!creds.key || !creds.token) ? 'block' : 'none';
-    }
-
-    var bannerEl = document.getElementById('child-banner');
-    if (bannerEl) {
-      if (parentInfo && parentInfo.id) {
-        bannerEl.style.display = 'flex';
-        var isCompleted = parentInfo.status === 'completed';
-        bannerEl.className = isCompleted ? 'banner completed' : 'banner';
-
-        var linkHtml = 'Child of: <a href="' + parentInfo.url + '" target="_blank">' + escapeHtml(parentInfo.name) + '</a>';
-        if (isCompleted) {
-          linkHtml += ' <strong>(Completed &amp; Returned to Parent)</strong>';
-        }
-        document.getElementById('parent-link-text').innerHTML = linkHtml;
-
-        var actionsEl = document.getElementById('child-actions');
-        actionsEl.innerHTML = '';
-
-        if (!isCompleted) {
-          var moveBtn = document.createElement('button');
-          moveBtn.type = 'button';
-          moveBtn.textContent = 'Move to List/Board';
-          moveBtn.onclick = function () {
-            t.popup({
-              title: 'Move Child Card',
-              url: './move.html',
-              height: 240
-            });
-          };
-
-          var attachBtn = document.createElement('button');
-          attachBtn.type = 'button';
-          attachBtn.textContent = 'Upload Attachment';
-          attachBtn.onclick = function () {
-            t.popup({
-              title: 'Upload Attachment',
-              url: './attach.html',
-              height: 200
-            });
-          };
-
-          var completeBtn = document.createElement('button');
-          completeBtn.type = 'button';
-          completeBtn.className = 'mod-primary';
-          completeBtn.textContent = 'Completed';
-          completeBtn.onclick = function () {
-            completeChildCard(creds, card, parentInfo);
-          };
-
-          actionsEl.appendChild(moveBtn);
-          actionsEl.appendChild(attachBtn);
-          actionsEl.appendChild(completeBtn);
-        }
-      } else {
-        bannerEl.style.display = 'none';
+    return resolveParentInfo(card, storedParentInfo, creds).then(function (parentInfo) {
+      var warnEl = document.getElementById('auth-warning');
+      if (warnEl) {
+        warnEl.style.display = (!creds.key || !creds.token) ? 'block' : 'none';
       }
-    }
 
-    var listEl = document.getElementById('children-list');
-    if (listEl) {
-      listEl.innerHTML = '';
-      children.forEach(function (child) {
-        var li = document.createElement('li');
-        var isDone = child.status === 'completed';
-        li.className = isDone ? 'child-item done' : 'child-item';
+      var bannerEl = document.getElementById('child-banner');
+      if (bannerEl) {
+        if (parentInfo && parentInfo.id) {
+          bannerEl.style.display = 'flex';
+          var isCompleted = parentInfo.status === 'completed';
+          bannerEl.className = isCompleted ? 'banner completed' : 'banner';
 
-        var infoDiv = document.createElement('div');
-        infoDiv.className = 'child-info';
+          var linkHtml = 'Child of: <a href="' + parentInfo.url + '" target="_blank">' + escapeHtml(parentInfo.name) + '</a>';
+          if (isCompleted) {
+            linkHtml += ' <strong>(Completed &amp; Returned to Parent)</strong>';
+          }
+          document.getElementById('parent-link-text').innerHTML = linkHtml;
 
-        var titleLink = document.createElement('a');
-        titleLink.className = 'child-title';
-        titleLink.href = child.url;
-        titleLink.target = '_blank';
-        titleLink.textContent = child.name;
+          var actionsEl = document.getElementById('child-actions');
+          actionsEl.innerHTML = '';
 
-        var metaDiv = document.createElement('div');
-        metaDiv.className = 'child-meta';
-        var pill = isDone
-          ? '<span class="pill pill-done">Returned</span>'
-          : '<span class="pill pill-active">Active</span>';
-        metaDiv.innerHTML = pill + escapeHtml(child.location || 'On board');
+          if (!isCompleted) {
+            var moveBtn = document.createElement('button');
+            moveBtn.type = 'button';
+            moveBtn.textContent = 'Move to List/Board';
+            moveBtn.onclick = function () {
+              t.popup({
+                title: 'Move Child Card',
+                url: './move.html',
+                height: 240
+              });
+            };
 
-        infoDiv.appendChild(titleLink);
-        infoDiv.appendChild(metaDiv);
-        li.appendChild(infoDiv);
+            var attachBtn = document.createElement('button');
+            attachBtn.type = 'button';
+            attachBtn.textContent = 'Upload Attachment';
+            attachBtn.onclick = function () {
+              t.popup({
+                title: 'Upload Attachment',
+                url: './attach.html',
+                height: 200
+              });
+            };
 
-        if (!isDone) {
-          var btnGroup = document.createElement('div');
-          btnGroup.className = 'btn-row';
+            var completeBtn = document.createElement('button');
+            completeBtn.type = 'button';
+            completeBtn.className = 'mod-primary';
+            completeBtn.textContent = 'Completed';
+            completeBtn.onclick = function () {
+              completeChildCard(creds, card, parentInfo);
+            };
 
-          var openBtn = document.createElement('a');
-          openBtn.href = child.url;
-          openBtn.target = '_blank';
-          openBtn.innerHTML = '<button type="button">Open</button>';
-          btnGroup.appendChild(openBtn);
-
-          li.appendChild(btnGroup);
+            actionsEl.appendChild(moveBtn);
+            actionsEl.appendChild(attachBtn);
+            actionsEl.appendChild(completeBtn);
+          }
+        } else {
+          bannerEl.style.display = 'none';
         }
+      }
 
-        listEl.appendChild(li);
-      });
-    }
+      var listEl = document.getElementById('children-list');
+      if (listEl) {
+        listEl.innerHTML = '';
+        children.forEach(function (child) {
+          var li = document.createElement('li');
+          var isDone = child.status === 'completed';
+          li.className = isDone ? 'child-item done' : 'child-item';
 
-    resize();
+          var infoDiv = document.createElement('div');
+          infoDiv.className = 'child-info';
+
+          var titleLink = document.createElement('a');
+          titleLink.className = 'child-title';
+          titleLink.href = child.url;
+          titleLink.target = '_blank';
+          titleLink.textContent = child.name;
+
+          var metaDiv = document.createElement('div');
+          metaDiv.className = 'child-meta';
+          var pill = isDone
+            ? '<span class="pill pill-done">Returned</span>'
+            : '<span class="pill pill-active">Active</span>';
+          metaDiv.innerHTML = pill + escapeHtml(child.location || 'On board');
+
+          infoDiv.appendChild(titleLink);
+          infoDiv.appendChild(metaDiv);
+          li.appendChild(infoDiv);
+
+          if (!isDone) {
+            var btnGroup = document.createElement('div');
+            btnGroup.className = 'btn-row';
+
+            var openBtn = document.createElement('a');
+            openBtn.href = child.url;
+            openBtn.target = '_blank';
+            openBtn.innerHTML = '<button type="button">Open</button>';
+            btnGroup.appendChild(openBtn);
+
+            li.appendChild(btnGroup);
+          }
+
+          listEl.appendChild(li);
+        });
+      }
+
+      resize();
+    });
   }).catch(function (err) {
     setStatus('Load error: ' + (err.message || err), true);
   });
