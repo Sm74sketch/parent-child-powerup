@@ -1,8 +1,6 @@
 var BASE_URL = 'https://sm74sketch.github.io/parent-child-powerup';
 var ICON_WHITE = BASE_URL + '/icon-hierarchy-white.svg';
 var ICON_DARK = BASE_URL + '/icon-hierarchy-dark.svg';
-var TABLE_WHITE = BASE_URL + '/icon-table-white.svg';
-var TABLE_DARK = BASE_URL + '/icon-table-dark.svg';
 
 TrelloPowerUp.initialize({
   'authorization-status': function (t, options) {
@@ -34,13 +32,13 @@ TrelloPowerUp.initialize({
     return [
       {
         icon: {
-          dark: TABLE_WHITE,
-          light: TABLE_DARK
+          dark: ICON_WHITE,
+          light: ICON_DARK
         },
-        text: 'Jobs table',
+        text: 'Parent & Child',
         callback: function (t) {
           return t.modal({
-            title: 'Jobs Table — Parent & Child Hierarchy',
+            title: 'Parent & Child Hierarchy',
             url: './board-table.html',
             fullscreen: true
           });
