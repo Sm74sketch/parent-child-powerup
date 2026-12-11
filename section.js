@@ -16,10 +16,18 @@ function setStatus(msg, isError) {
 
 function getCreds() {
   return Promise.all([
+    t.get('member', 'private', 'trelloApiKey'),
     t.get('board', 'shared', 'trelloApiKey'),
     t.get('member', 'private', 'trelloToken')
   ]).then(function (res) {
-    return { key: res[0], token: res[1] };
+    var key = res[0] || res[1];
+    if (key && !res[0]) {
+      t.set('member', 'private', 'trelloApiKey', key).catch(function () {});
+    }
+    if (key && !res[1]) {
+      t.set('board', 'shared', 'trelloApiKey', key).catch(function () {});
+    }
+    return { key: key, token: res[2] };
   });
 }
 
@@ -50,7 +58,6 @@ function escapeHtml(str) {
   });
 }
 
-// Recover parentInfo from card description or attachments if cross-card t.set was blocked on creation
 function resolveParentInfo(card, storedParentInfo, creds) {
   if (storedParentInfo && storedParentInfo.id) {
     return Promise.resolve(storedParentInfo);
@@ -268,15 +275,6 @@ function handleCreateChild(e) {
         url: newCard.url
       }).catch(function () {});
 
-      var saveChildMeta = t.set(newCard.id, 'shared', 'parentInfo', {
-        id: parentCard.id,
-        name: parentCard.name,
-        url: parentCard.url,
-        idList: parentCard.idList,
-        idBoard: board.id || newCard.idBoard,
-        status: 'active'
-      }).catch(function () {});
-
       existingChildren.push({
         id: newCard.id,
         name: newCard.name,
@@ -288,7 +286,6 @@ function handleCreateChild(e) {
       return Promise.all([
         attachParent,
         attachChild,
-        saveChildMeta,
         t.set('card', 'shared', 'children', existingChildren)
       ]);
     });
@@ -321,25 +318,9 @@ function completeChildCard(creds, childCard, parentInfo) {
 
   setStatus('Returning child card to parent...', false);
 
-  t.get(parentInfo.id, 'shared', 'children')
-    .then(function (children) {
-      if (Array.isArray(children)) {
-        var updated = children.map(function (c) {
-          if (c.id === childCard.id) {
-            c.status = 'completed';
-            c.location = 'Completed inside parent';
-          }
-          return c;
-        });
-        return t.set(parentInfo.id, 'shared', 'children', updated);
-      }
-    })
-    .catch(function () {})
-    .then(function () {
-      return trelloApi('POST', '/cards/' + parentInfo.id + '/actions/comments', creds, {
-        text: '✅ Child card completed and returned to parent: [' + childCard.name + '](' + childCard.url + ')'
-      });
-    })
+  trelloApi('POST', '/cards/' + parentInfo.id + '/actions/comments', creds, {
+    text: '✅ Child card completed and returned to parent: [' + childCard.name + '](' + childCard.url + ')'
+  })
     .then(function () {
       parentInfo.status = 'completed';
       return t.set('card', 'shared', 'parentInfo', parentInfo);

@@ -20,7 +20,6 @@
 
     <script src="https://p.trellocdn.com/power-up.min.js"></script>
     <script>
-      // Handle OAuth token callback when Trello redirects back to auth.html#token=...
       if (window.location.hash && window.location.hash.indexOf('token=') !== -1) {
         var match = window.location.hash.match(/token=([a-zA-Z0-9]+)/);
         if (match && match[1]) {
@@ -57,12 +56,19 @@
           return;
         }
 
-        t.get('board', 'shared', 'trelloApiKey').then(function (apiKey) {
+        Promise.all([
+          t.get('member', 'private', 'trelloApiKey'),
+          t.get('board', 'shared', 'trelloApiKey')
+        ]).then(function (keys) {
+          var apiKey = keys[0] || keys[1];
           if (!apiKey) {
             msgEl.textContent = 'Missing API Key! Open Power-Up Settings first and save your Trello API Key.';
             t.sizeTo('#auth-container').done();
             return;
           }
+
+          t.set('member', 'private', 'trelloApiKey', apiKey);
+          t.set('board', 'shared', 'trelloApiKey', apiKey);
 
           var returnUrl = window.location.origin + window.location.pathname;
           var authUrl = 'https://trello.com/1/authorize?expiration=never&name=ParentChildPowerUp&scope=read,write&response_type=token&key=' + encodeURIComponent(apiKey) + '&return_url=' + encodeURIComponent(returnUrl);

@@ -19,7 +19,7 @@
       <label for="api-key">Trello Power-Up API Key</label>
       <input type="text" id="api-key" placeholder="Paste your 32-character API key" required />
       <div class="hint">
-        Get your API Key from the <strong>API Key</strong> tab in your Trello Power-Up Admin Portal. Ensure your GitHub Pages domain is added to <strong>Allowed Origins</strong>.
+        Saved globally across all your Trello boards. Get your key from the <strong>API Key</strong> tab in your Trello Power-Up Admin Portal.
       </div>
       <button type="submit" class="mod-primary" style="width:100%;">Save API Key</button>
       <button type="button" id="clear-token" style="width:100%; margin-top:8px;">Disconnect / Clear Token</button>
@@ -31,8 +31,16 @@
       var statusEl = document.getElementById('status');
 
       window.addEventListener('DOMContentLoaded', function () {
-        t.get('board', 'shared', 'trelloApiKey').then(function (key) {
-          if (key) document.getElementById('api-key').value = key;
+        Promise.all([
+          t.get('member', 'private', 'trelloApiKey'),
+          t.get('board', 'shared', 'trelloApiKey')
+        ]).then(function (res) {
+          var key = res[0] || res[1];
+          if (key) {
+            document.getElementById('api-key').value = key;
+            t.set('member', 'private', 'trelloApiKey', key);
+            t.set('board', 'shared', 'trelloApiKey', key);
+          }
           t.sizeTo('#settings-form').done();
         });
       });
@@ -40,8 +48,11 @@
       document.getElementById('settings-form').addEventListener('submit', function (e) {
         e.preventDefault();
         var key = document.getElementById('api-key').value.trim();
-        t.set('board', 'shared', 'trelloApiKey', key).then(function () {
-          statusEl.textContent = 'API Key saved! You can now authorize the Power-Up.';
+        Promise.all([
+          t.set('member', 'private', 'trelloApiKey', key),
+          t.set('board', 'shared', 'trelloApiKey', key)
+        ]).then(function () {
+          statusEl.textContent = 'API Key saved across all boards!';
           statusEl.className = 'status ok';
           t.sizeTo('#settings-form').done();
         });

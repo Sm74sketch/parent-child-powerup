@@ -45,13 +45,14 @@
         var file = fileInput.files[0];
 
         Promise.all([
+          t.get('member', 'private', 'trelloApiKey'),
           t.get('board', 'shared', 'trelloApiKey'),
           t.get('member', 'private', 'trelloToken'),
           t.card('id')
         ]).then(function (res) {
-          var key = res[0];
-          var token = res[1];
-          var cardId = res[2].id;
+          var key = res[0] || res[1];
+          var token = res[2];
+          var cardId = res[3].id;
 
           if (!key || !token) {
             statusEl.textContent = 'Please authorize Trello first.';

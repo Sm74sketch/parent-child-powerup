@@ -19,13 +19,27 @@ function detectParentFromCard(card, storedParentInfo) {
   return null;
 }
 
+function resolveCreds(t) {
+  return Promise.all([
+    t.get('member', 'private', 'trelloApiKey'),
+    t.get('board', 'shared', 'trelloApiKey'),
+    t.get('member', 'private', 'trelloToken')
+  ]).then(function (res) {
+    var key = res[0] || res[1];
+    if (key && !res[0]) {
+      t.set('member', 'private', 'trelloApiKey', key).catch(function () {});
+    }
+    if (key && !res[1]) {
+      t.set('board', 'shared', 'trelloApiKey', key).catch(function () {});
+    }
+    return { key: key, token: res[2] };
+  });
+}
+
 TrelloPowerUp.initialize({
   'authorization-status': function (t, options) {
-    return Promise.all([
-      t.get('board', 'shared', 'trelloApiKey'),
-      t.get('member', 'private', 'trelloToken')
-    ]).then(function (res) {
-      return { authorized: Boolean(res[0] && res[1]) };
+    return resolveCreds(t).then(function (creds) {
+      return { authorized: Boolean(creds.key && creds.token) };
     });
   },
 
@@ -78,16 +92,15 @@ TrelloPowerUp.initialize({
 
   'card-buttons': function (t, options) {
     return Promise.all([
-      t.get('board', 'shared', 'trelloApiKey'),
-      t.get('member', 'private', 'trelloToken'),
+      resolveCreds(t),
       t.get('card', 'shared', 'parentInfo'),
       t.card('id', 'name', 'url', 'desc')
     ]).then(function (res) {
-      var authorized = Boolean(res[0] && res[1]);
-      var parentInfo = detectParentFromCard(res[3], res[2]);
+      var creds = res[0];
+      var parentInfo = detectParentFromCard(res[2], res[1]);
       var buttons = [];
 
-      if (!authorized) {
+      if (!creds.key || !creds.token) {
         buttons.push({
           icon: ICON_DARK,
           text: 'Setup / Authorize Hierarchy',
@@ -142,11 +155,9 @@ TrelloPowerUp.initialize({
           icon: ICON_DARK,
           text: 'Complete & Return to Parent',
           callback: function (t) {
-            var key = res[0];
-            var token = res[1];
-            var childCard = res[3];
-            var commentUrl = 'https://api.trello.com/1/cards/' + parentInfo.id + '/actions/comments?key=' + encodeURIComponent(key) + '&token=' + encodeURIComponent(token);
-            var archiveUrl = 'https://api.trello.com/1/cards/' + childCard.id + '?key=' + encodeURIComponent(key) + '&token=' + encodeURIComponent(token);
+            var childCard = res[2];
+            var commentUrl = 'https://api.trello.com/1/cards/' + parentInfo.id + '/actions/comments?key=' + encodeURIComponent(creds.key) + '&token=' + encodeURIComponent(creds.token);
+            var archiveUrl = 'https://api.trello.com/1/cards/' + childCard.id + '?key=' + encodeURIComponent(creds.key) + '&token=' + encodeURIComponent(creds.token);
 
             return fetch(commentUrl, {
               method: 'POST',

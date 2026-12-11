@@ -2,7 +2,7 @@
   "name": "Parent & Child Cards",
   "details": "Create parent-child card hierarchies, promote child cards to any board/list, attach files, and archive/return completed child cards into their parent.",
   "icon": {
-    "url": "./icon-hierarchy-white.svg"
+    "url": "https://sm74sketch.github.io/parent-child-powerup/icon-hierarchy-white.svg"
   },
   "author": "Power-Up Developer",
   "capabilities": [

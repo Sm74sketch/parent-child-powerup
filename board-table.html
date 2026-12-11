@@ -37,9 +37,19 @@
         });
       }
 
+      function detectParent(card, stored) {
+        if (stored && stored.id) return stored;
+        var desc = (card && card.desc) || '';
+        var match = desc.match(/Child card of:\s*\*\*(.+?)\*\*\s*\((https:\/\/trello\.com\/c\/([a-zA-Z0-9]+)[^)]*)\)/);
+        if (match) {
+          return { id: match[3], name: match[1], url: match[2], status: 'active' };
+        }
+        return null;
+      }
+
       t.render(function () {
         Promise.all([
-          t.cards('id', 'name', 'url', 'idList'),
+          t.cards('id', 'name', 'url', 'idList', 'desc'),
           t.lists('id', 'name')
         ]).then(function (res) {
           var cards = res[0] || [];
@@ -52,7 +62,7 @@
               t.get(c.id, 'shared', 'parentInfo'),
               t.get(c.id, 'shared', 'children')
             ]).then(function (meta) {
-              return { card: c, parentInfo: meta[0], children: meta[1] || [] };
+              return { card: c, parentInfo: detectParent(c, meta[0]), children: meta[1] || [] };
             });
           })).then(function (rows) {
             var wrap = document.getElementById('table-wrap');
