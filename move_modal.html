@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Move Child Card</title>
+    <link rel="stylesheet" href="https://p.trellocdn.com/power-up.min.css" />
+    <style>
+      body { padding: 18px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #172b4d; }
+      label { display: block; font-size: 12px; font-weight: 600; margin-top: 10px; }
+      select, button { width: 100%; margin-top: 6px; box-sizing: border-box; }
+      .btn-row { display: flex; gap: 8px; margin-top: 18px; }
+      .btn-row button { flex: 1; margin: 0; }
+      .err { color: #c9372c; font-size: 12px; margin-top: 10px; font-weight: 500; }
+      .ok { color: #1f845a; font-size: 12px; margin-top: 10px; font-weight: 500; }
+    </style>
+  </head>
+  <body>
+    <form id="move-form">
+      <label for="board-select">Destination Board</label>
+      <select id="board-select" required>
+        <option value="">Loading boards...</option>
+      </select>
+
+      <label for="list-select">Destination List</label>
+      <select id="list-select" required>
+        <option value="">Select a board first...</option>
+      </select>
+
+      <div class="btn-row">
+        <button type="button" id="cancel-btn">Cancel</button>
+        <button type="submit" id="submit-btn" class="mod-primary">Move Child Card</button>
+      </div>
+      <div id="status-msg" class="err"></div>
+    </form>
+
+    <script src="https://p.trellocdn.com/power-up.min.js"></script>
+    <script>
+      var t = TrelloPowerUp.iframe();
+      var creds = {};
+
+      function closeDialog() {
+        try { t.closeModal(); } catch (e) {}
+        try { t.closePopup(); } catch (e) {}
+      }
+
+      function api(method, path, body) {
+        var sep = path.indexOf('?') === -1 ? '?' : '&';
+        var url = 'https://api.trello.com/1' + path + sep + 'key=' + encodeURIComponent(creds.key) + '&token=' + encodeURIComponent(creds.token);
+        var opts = { method: method, headers: { 'Content-Type': 'application/json' } };
+        if (body) opts.body = JSON.stringify(body);
+        return fetch(url, opts).then(function (r) {
+          if (!r.ok) {
+            return r.text().then(function (txt) {
+              throw new Error('API Error (' + r.status + '): ' + txt);
+            });
+          }
+          return r.json();
+        });
+      }
+
+      function loadLists(boardId, preselectListId) {
+        var listSelect = document.getElementById('list-select');
+        listSelect.innerHTML = '<option value="">Loading lists...</option>';
+        return api('GET', '/boards/' + boardId + '/lists?filter=open').then(function (lists) {
+          listSelect.innerHTML = '';
+          lists.forEach(function (l) {
+            var opt = document.createElement('option');
+            opt.value = l.id;
+            opt.textContent = l.name;
+            if (l.id === preselectListId) opt.selected = true;
+            listSelect.appendChild(opt);
+          });
+        });
+      }
+
+      document.getElementById('cancel-btn').addEventListener('click', closeDialog);
+
+      window.addEventListener('DOMContentLoaded', function () {
+        Promise.all([
+          t.get('member', 'private', 'trelloApiKey'),
+          t.get('board', 'shared', 'trelloApiKey'),
+          t.get('member', 'private', 'trelloToken'),
+          t.board('id').catch(function () { return { id: '' }; }),
+          t.card('idList').catch(function () { return { idList: '' }; })
+        ]).then(function (res) {
+          creds.key = res[0] || res[1];
+          creds.token = res[2];
+          var currentBoardId = res[3].id;
+          var currentListId = res[4].idList;
+
+          if (!creds.key || !creds.token) {
+            document.getElementById('status-msg').textContent = 'Please authorize Trello first.';
+            return;
+          }
+
+          return api('GET', '/members/me/boards?filter=open&fields=name,id').then(function (boards) {
+            var boardSelect = document.getElementById('board-select');
+            boardSelect.innerHTML = '';
+            boards.forEach(function (b) {
+              var opt = document.createElement('option');
+              opt.value = b.id;
+              opt.textContent = b.name;
+              if (b.id === currentBoardId) opt.selected = true;
+              boardSelect.appendChild(opt);
+            });
+            return loadLists(boardSelect.value, currentListId);
+          });
+        }).catch(function (e) {
+          document.getElementById('status-msg').textContent = e.message;
+        });
+      });
+
+      document.getElementById('board-select').addEventListener('change', function (e) {
+        loadLists(e.target.value);
+      });
+
+      document.getElementById('move-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var boardSelect = document.getElementById('board-select');
+        var listSelect = document.getElementById('list-select');
+        var targetBoardId = boardSelect.value;
+        var targetListId = listSelect.value;
+        var btn = document.getElementById('submit-btn');
+        var msg = document.getElementById('status-msg');
+
+        btn.disabled = true;
+        btn.textContent = 'Moving...';
+        msg.textContent = '';
+
+        t.card('id').then(function (card) {
+          return api('PUT', '/cards/' + card.id, {
+            idBoard: targetBoardId,
+            idList: targetListId,
+            pos: 'top'
+          });
+        }).then(function () {
+          msg.className = 'ok';
+          msg.textContent = 'Moved successfully!';
+          setTimeout(closeDialog, 400);
+        }).catch(function (err) {
+          btn.disabled = false;
+          btn.textContent = 'Move Child Card';
+          msg.className = 'err';
+          msg.textContent = err.message;
+        });
+      });
+    </script>
+  </body>
+</html>
