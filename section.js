@@ -177,10 +177,11 @@ function render() {
             var moveBtn = document.createElement('button');
             moveBtn.type = 'button';
             moveBtn.textContent = 'Move to List/Board';
-            moveBtn.onclick = function () {
+            moveBtn.onclick = function (ev) {
               t.popup({
                 title: 'Move Child Card',
                 url: './move.html',
+                mouseEvent: ev,
                 height: 240
               });
             };
@@ -188,10 +189,11 @@ function render() {
             var attachBtn = document.createElement('button');
             attachBtn.type = 'button';
             attachBtn.textContent = 'Upload Attachment';
-            attachBtn.onclick = function () {
+            attachBtn.onclick = function (ev) {
               t.popup({
                 title: 'Upload Attachment',
                 url: './attach.html',
+                mouseEvent: ev,
                 height: 200
               });
             };
