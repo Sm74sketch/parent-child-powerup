@@ -98,6 +98,42 @@ function resolveParentInfo(card, storedParentInfo, creds) {
   return Promise.resolve(null);
 }
 
+// Has this card ever been moved between lists or boards?
+function hasMoved(cardId, creds) {
+  return trelloApi('GET', '/cards/' + cardId + '/actions?filter=updateCard:idList,moveCardToBoard&limit=1', creds)
+    .then(function (actions) { return actions.length > 0; });
+}
+
+// Check each child in Trello. Returned = archived, marked complete, or moved away and then back to the parent's list.
+function syncChildren(children, creds, parentListId) {
+  if (!children.length || !creds.key || !creds.token) return Promise.resolve(children);
+  var changed = false;
+  return Promise.all(children.map(function (child) {
+    return trelloApi('GET', '/cards/' + child.id + '?fields=closed,dueComplete,name,url&board=true&board_fields=name&list=true', creds)
+      .then(function (live) {
+        var inParentList = !live.closed && !live.dueComplete && live.list && live.list.id === parentListId;
+        return (inParentList ? hasMoved(child.id, creds) : Promise.resolve(false)).then(function (movedBack) {
+        var status = live.closed || live.dueComplete || movedBack ? 'completed' : 'active';
+        var location = live.closed ? 'Completed inside parent'
+          : live.dueComplete ? 'Marked complete'
+          : movedBack ? "Back in parent's list"
+          : ((live.board && live.board.name) || 'Board') + ' > ' + ((live.list && live.list.name) || 'List');
+        if (child.status !== status || child.location !== location || child.name !== live.name) {
+          changed = true;
+          child.status = status;
+          child.location = location;
+          child.name = live.name;
+        }
+        return child;
+        });
+      })
+      .catch(function () { return child; });
+  })).then(function (updated) {
+    if (changed) t.set('card', 'shared', 'children', updated).catch(function () {});
+    return updated;
+  });
+}
+
 function render() {
   Promise.all([
     getCreds(),
@@ -110,7 +146,12 @@ function render() {
     var storedParentInfo = results[2];
     var children = results[3] || [];
 
-    return resolveParentInfo(card, storedParentInfo, creds).then(function (parentInfo) {
+    return Promise.all([
+      resolveParentInfo(card, storedParentInfo, creds),
+      syncChildren(children, creds, card.idList)
+    ]).then(function (resolved) {
+      var parentInfo = resolved[0];
+      children = resolved[1];
       var warnEl = document.getElementById('auth-warning');
       if (warnEl) {
         warnEl.style.display = (!creds.key || !creds.token) ? 'block' : 'none';
@@ -310,6 +351,20 @@ function handleCreateChild(e) {
   });
 }
 
+// Updates the parent straight away when it is on the same board
+function markReturned(t, parentId, childId) {
+  return t.get(parentId, 'shared', 'children').then(function (list) {
+    if (!Array.isArray(list)) return;
+    list.forEach(function (c) {
+      if (c.id === childId) {
+        c.status = 'completed';
+        c.location = 'Completed inside parent';
+      }
+    });
+    return t.set(parentId, 'shared', 'children', list);
+  }).catch(function () {});
+}
+
 function completeChildCard(creds, childCard, parentInfo) {
   if (!creds.key || !creds.token) {
     setStatus('Please authorize Trello first.', true);
@@ -322,13 +377,14 @@ function completeChildCard(creds, childCard, parentInfo) {
     text: '✅ Child card completed and returned to parent: [' + childCard.name + '](' + childCard.url + ')'
   })
     .then(function () {
+      return trelloApi('PUT', '/cards/' + childCard.id, creds, { closed: true });
+    })
+    .then(function () {
       parentInfo.status = 'completed';
       return t.set('card', 'shared', 'parentInfo', parentInfo);
     })
     .then(function () {
-      return trelloApi('PUT', '/cards/' + childCard.id, creds, {
-        closed: true
-      });
+      return markReturned(t, parentInfo.id, childCard.id);
     })
     .then(function () {
       setStatus('Completed & returned to parent!', false);

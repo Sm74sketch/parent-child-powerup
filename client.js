@@ -36,6 +36,20 @@ function resolveCreds(t) {
   });
 }
 
+// Updates the parent straight away when it is on the same board
+function markReturned(t, parentId, childId) {
+  return t.get(parentId, 'shared', 'children').then(function (list) {
+    if (!Array.isArray(list)) return;
+    list.forEach(function (c) {
+      if (c.id === childId) {
+        c.status = 'completed';
+        c.location = 'Completed inside parent';
+      }
+    });
+    return t.set(parentId, 'shared', 'children', list);
+  }).catch(function () {});
+}
+
 TrelloPowerUp.initialize({
   'authorization-status': function (t, options) {
     return resolveCreds(t).then(function (creds) {
@@ -159,21 +173,30 @@ TrelloPowerUp.initialize({
             var commentUrl = 'https://api.trello.com/1/cards/' + parentInfo.id + '/actions/comments?key=' + encodeURIComponent(creds.key) + '&token=' + encodeURIComponent(creds.token);
             var archiveUrl = 'https://api.trello.com/1/cards/' + childCard.id + '?key=' + encodeURIComponent(creds.key) + '&token=' + encodeURIComponent(creds.token);
 
+            var check = function (resp) {
+              if (!resp.ok) throw new Error('Trello API ' + resp.status);
+              return resp;
+            };
+
             return fetch(commentUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 text: '✅ Child card completed and returned to parent: [' + childCard.name + '](' + childCard.url + ')'
               })
-            }).then(function () {
-              parentInfo.status = 'completed';
-              return t.set('card', 'shared', 'parentInfo', parentInfo);
-            }).then(function () {
+            }).then(check).then(function () {
               return fetch(archiveUrl, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ closed: true })
               });
+            }).then(check).then(function () {
+              parentInfo.status = 'completed';
+              return t.set('card', 'shared', 'parentInfo', parentInfo);
+            }).then(function () {
+              return markReturned(t, parentInfo.id, childCard.id);
+            }).catch(function (err) {
+              return t.alert({ message: 'Could not complete card: ' + err.message, display: 'error' });
             });
           }
         });
